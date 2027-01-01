@@ -192,11 +192,11 @@
   <p class="note" id="note"></p>
 </div>
 
-<script src="lineups.js?v=13"></script>
+<script src="lineups.js?v=14"></script>
 <script>
 (() => {
   "use strict";
-  const BUILD = "13";
+  const BUILD = "14";
   const CFG = window.SCOREBOARD;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -237,7 +237,7 @@
         g.kick = ev.date;
         if (kind === "in") {
           g.status = "in_game";
-          g.left = Math.max(0, Math.min(1, ((4 - (st.period || 1)) * 900 + (st.clock || 0)) / 3600));
+          g.left = Math.max(0, Math.min(1, (Math.max(0, 4 - (st.period || 1)) * 900 + (st.clock || 0)) / 3600));
         } else if (kind === "post") {
           g.status = "complete";
         }
