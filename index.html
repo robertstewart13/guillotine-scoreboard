@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guillotine Final: Live Scoreboard</title>
 <meta name="description" content="Live two-week scoreboard for the final three teams.">
+<meta property="og:title" content="Don't Be Last Guillotine! Live Scoreboard">
+<meta property="og:description" content="Live two-week totals for the final three teams.">
+<meta name="theme-color" content="#0e1412">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -48,7 +51,7 @@
   @media (prefers-reduced-motion: reduce) { .dot.live { animation: none; } }
   button.refresh {
     font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2);
-    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 6px; padding: 0 14px; min-height: 40px; cursor: pointer;
   }
   button.refresh:hover { border-color: var(--muted); }
   button:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--lead); outline-offset: 2px; }
@@ -56,15 +59,25 @@
   /* Standings */
   .standings { display: grid; gap: 10px; margin-bottom: 26px; }
   .row {
-    display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 4px 12px;
+    display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 4px 12px;
     background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line);
     border-radius: 8px; padding: 12px 14px;
   }
   .row.first { border-left-color: var(--lead); }
   .row.last { border-left-color: var(--blade); }
-  .rank { font-family: var(--display); font-weight: 700; font-size: 38px; line-height: 1; color: var(--muted); }
-  .row.first .rank { color: var(--lead); }
-  .row.last .rank { color: var(--blade); }
+  .badge { position: relative; width: 56px; height: 56px; }
+  .logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; display: block; background: var(--panel-2); border: 2px solid var(--line); }
+  .row.first .logo { border-color: var(--lead); }
+  .row.last .logo { border-color: var(--blade); }
+  .rank {
+    position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center; background: var(--bg); border: 2px solid var(--line);
+    font-family: var(--display); font-weight: 700; font-size: 15px; line-height: 1; color: var(--text);
+  }
+  .row.first .rank { border-color: var(--lead); color: var(--lead); }
+  .row.last .rank { border-color: var(--blade); color: var(--blade); }
+  .cteam { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .cteam .logo { width: 32px; height: 32px; border-width: 1px; flex: none; }
   .who { min-width: 0; }
   .team { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
   .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
@@ -86,8 +99,8 @@
   h2 { font-family: var(--display); font-weight: 600; font-size: 22px; text-transform: uppercase; letter-spacing: .03em; margin: 0; }
   .tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .tabs button {
-    font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: transparent;
-    border: 0; padding: 8px 16px; cursor: pointer;
+    font: inherit; font-size: 15px; font-weight: 600; color: var(--muted); background: transparent;
+    border: 0; padding: 0 18px; min-height: 44px; cursor: pointer;
   }
   .tabs button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 
@@ -95,7 +108,7 @@
   .lineups { display: grid; gap: 14px; grid-template-columns: 1fr; }
   @media (min-width: 860px) { .lineups { grid-template-columns: repeat(3, 1fr); } }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
   .card-head .team { font-size: 20px; }
   .card-head .wk { font-family: var(--display); font-weight: 700; font-size: 28px; font-variant-numeric: tabular-nums; }
   table { width: 100%; border-collapse: collapse; }
@@ -113,6 +126,24 @@
   .note { color: var(--muted); font-size: 12.5px; margin-top: 22px; max-width: 70ch; }
   .error { background: #3a1719; border: 1px solid var(--blade); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
   [hidden] { display: none !important; }
+
+  /* Phones */
+  @media (max-width: 560px) {
+    .wrap { padding: 14px 10px 40px; }
+    header.top { margin-bottom: 12px; }
+    .status { width: 100%; justify-content: space-between; text-align: left; }
+    .status #status { flex: 1; }
+    .row { grid-template-columns: 48px 1fr auto; gap: 4px 10px; padding: 12px 12px 10px; }
+    .badge, .row .badge .logo { width: 48px; height: 48px; }
+    .team { font-size: 20px; }
+    .total .n { font-size: 38px; }
+    .total .proj b { font-size: 19px; }
+    .lbl { font-size: 11.5px; }
+    .splits { grid-column: 1 / -1; }
+    td.slot { width: 50px; padding-left: 12px; }
+    td.pts { padding-right: 12px; }
+    .pname { font-size: 15.5px; }
+  }
 </style>
 </head>
 <body>
@@ -322,6 +353,14 @@
     return { text: DAYS[d.getUTCDay()] + " · " + vs };
   }
 
+  function logoFor(team) {
+    if (!team.logo) return null;
+    const im = el("img", "logo");
+    im.src = team.logo; im.alt = ""; im.decoding = "async"; im.referrerPolicy = "no-referrer";
+    im.addEventListener("error", () => im.remove());
+    return im;
+  }
+
   function render() {
     const rows = CFG.teams.map(t => {
       const weeks = WEEKS.map(w => ({ week: w, ...weekResult(t, w) }));
@@ -335,7 +374,11 @@
     const st = $("standings"); st.textContent = "";
     rows.forEach((r, i) => {
       const row = el("div", "row" + (anyScore && i === 0 ? " first" : "") + (anyScore && i === rows.length - 1 ? " last" : ""));
-      row.append(el("div", "rank", String(i + 1)));
+      const badge = el("div", "badge");
+      const logo = logoFor(r.team);
+      if (logo) badge.append(logo);
+      badge.append(el("div", "rank", String(i + 1)));
+      row.append(badge);
       const who = el("div", "who");
       who.append(el("div", "team", r.team.name));
       const meta = el("div", "meta");
@@ -395,7 +438,11 @@
       const hr = el("div", "wkbox");
       hr.append(el("div", "wk", fmt(w.total)));
       if (!w.fixed && (w.live || w.left)) hr.append(el("div", "wkproj", "proj " + fmt(w.proj)));
-      head.append(el("div", "team", r.team.name), hr);
+      const ct = el("div", "cteam");
+      const cl = logoFor(r.team);
+      if (cl) ct.append(cl);
+      ct.append(el("div", "team", r.team.name));
+      head.append(ct, hr);
       card.append(head);
       if (w.fixed) {
         card.append(el("div", "fixed", "Final score entered from Yahoo."));
@@ -452,13 +499,13 @@
       $("error").hidden = false;
       if (state.updated) render();
     }
-    if (!document.hidden) state.timer = setTimeout(refresh, anyLive ? 60000 : 300000);
+    if (!document.hidden) state.timer = setTimeout(refresh, anyLive ? 75000 : 300000);
   }
 
   $("league").textContent = CFG.league;
   document.title = CFG.league + ": Live Scoreboard";
   $("sub").textContent = "Two-week total · Weeks " + WEEKS.join(" + ") + " · " + CFG.scoringLabel;
-  $("note").textContent = "Scores and starting lineups are read from Yahoo every couple of minutes during games. If a Yahoo read is more than 10 minutes old, games in progress switch to a public stats feed scored with this league's rules (" + CFG.scoringLabel + ") until the next read. The page refreshes itself every minute while games are on. Projected totals add each remaining player's projection (Rotowire, so they will not match Yahoo's projections exactly); during a game a player's projection is points so far plus the pre-game projection scaled by the time left.";
+  $("note").textContent = "Scores and starting lineups are read from Yahoo every couple of minutes during games. If a Yahoo read is more than 10 minutes old, games in progress switch to a public stats feed scored with this league's rules (" + CFG.scoringLabel + ") until the next read. The page refreshes itself about every minute while games are on. Projected totals add each remaining player's projection (Rotowire, so they will not match Yahoo's projections exactly); during a game a player's projection is points so far plus the pre-game projection scaled by the time left.";
   $("refresh").addEventListener("click", refresh);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   refresh();

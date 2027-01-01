@@ -3,6 +3,7 @@
 //   byWeek: { 16: { lineup: [ ... ] } }      a different lineup for that week
 //   byWeek: { 17: { total: 142.36 } }        or a final score typed in from Yahoo
 // Player ids come from the Sleeper stats feed; a defense's id is its team code.
+// Team logos are shown from where Yahoo hosts them (not copied here).
 window.SCOREBOARD = {
   league: "Don't Be Last Guillotine!",
   season: 2026,
@@ -14,6 +15,7 @@ window.SCOREBOARD = {
   teams: [
     {
       key: "M",
+      logo: "https://yahoofantasysports-res.cloudinary.com/image/upload/t_s192sq/fantasy-logos/20b0850c4158402b9e475606f78cc694ce620fdcc5417aee6053d66818e69120.jpg",
       name: "Slaughter Me Boys",
       manager: "Matt",
       lineup: [
@@ -31,6 +33,7 @@ window.SCOREBOARD = {
     },
     {
       key: "S",
+      logo: "https://yahoofantasysports-res.cloudinary.com/image/upload/t_s192sq/fantasy-logos/059ec2ac405e352d00c6310b259894dc57915887a8223a771bc61b4f583d497d.png",
       name: "Not a Sneaky Snek",
       manager: "Brandon",
       byWeek: {
@@ -62,6 +65,7 @@ window.SCOREBOARD = {
     },
     {
       key: "W",
+      logo: "https://yahoofantasysports-res.cloudinary.com/image/upload/t_s192sq/fantasy-logos/4c7a90d197413d9f4d69f92fcc36a55be0a2ae273845dc842ab12cafc9c122b2.jpg",
       name: "We\u2019ll See What Happens",
       manager: "Greg",
       byWeek: {
