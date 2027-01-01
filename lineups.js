@@ -24,7 +24,7 @@ window.SCOREBOARD = {
       "manager": "Matt",
       "lineup": [
         { "slot": "QB", "id": "4984", "name": "Josh Allen", "pos": "QB", "nfl": "BUF" },
-        { "slot": "RB", "id": "4034", "name": "Christian McCaffrey", "pos": "RB", "nfl": "SF" },
+        { "slot": "RB", "id": "12495", "name": "Ollie Gordon II", "pos": "RB", "nfl": "MIA" },
         { "slot": "RB", "id": "6790", "name": "D'Andre Swift", "pos": "RB", "nfl": "CHI" },
         { "slot": "WR", "id": "8144", "name": "Chris Olave", "pos": "WR", "nfl": "NO" },
         { "slot": "WR", "id": "11620", "name": "Rome Odunze", "pos": "WR", "nfl": "CHI" },
