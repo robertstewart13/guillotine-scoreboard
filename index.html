@@ -190,11 +190,11 @@
   <p class="note" id="note"></p>
 </div>
 
-<script src="lineups.js?v=9"></script>
+<script src="lineups.js?v=10"></script>
 <script>
 (() => {
   "use strict";
-  const BUILD = "9";
+  const BUILD = "10";
   const CFG = window.SCOREBOARD;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -204,7 +204,7 @@
   const WEEKS = qp ? qp.split(",").map(Number).filter(Boolean) : CFG.weeks;
   const remap = qp ? Object.fromEntries(WEEKS.map((w, i) => [w, CFG.weeks[i]])) : null;
 
-  const state = { yahoo: null, stats: {}, proj: {}, projAt: {}, done: {}, schedule: [], week: WEEKS[WEEKS.length - 1], updated: null, timer: null };
+  const state = { yahoo: null, stats: {}, done: {}, schedule: [], week: WEEKS[WEEKS.length - 1], updated: null, timer: null };
 
   /* ---------- Scoring: Yahoo default rules, full PPR ---------- */
   const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -286,19 +286,6 @@
     const cutoff = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
     if (allAre(week, "complete", "feedStatus") && weekGames(week).every(g => g.date < cutoff)) state.done[week] = true;
   }
-  // Pre-game projections. Optional; refreshed every 30 minutes.
-  async function loadProj(week) {
-    if (allAre(week, "complete")) return;
-    if (state.proj[week] && Date.now() - state.projAt[week] < 30 * 60000) return;
-    try {
-      const rows = await getJSON(`https://api.sleeper.com/projections/nfl/${CFG.season}/${week}?season_type=regular&${POS}`);
-      const map = {};
-      for (const r of rows) if (IDS.has(r.player_id)) map[r.player_id] = r.stats;
-      state.proj[week] = map;
-      state.projAt[week] = Date.now();
-    } catch (e) { /* projections are optional */ }
-  }
-
   // Yahoo's own points and current starters, pushed from a signed-in Yahoo session. Optional.
   async function loadYahoo() {
     if (!CFG.yahooRepo || remap) return;
@@ -335,7 +322,7 @@
     const l = lineupFor(team, week);
     if ("fixed" in l) return { fixed: true, total: l.fixed, proj: l.fixed, players: [], left: 0, live: 0 };
     const stats = state.stats[week] || {};
-    const pj = state.proj[week] || {};
+    let noProj = false;
     let total = 0, proj = 0, left = 0, live = 0;
     const players = l.players.map(p => {
       const g = gameFor(p.nfl, week);
@@ -355,20 +342,22 @@
       if (pts != null) total += pts;
       // Expected final: actual when done, projection before kickoff,
       // and points so far plus the projection scaled by time left during a game.
-      const pre = pj[p.id] ? points(pj[p.id], p.pos) : 0;
+      const hasPre = typeof p.proj === "number";   // Yahoo's pre-game projection
+      const pre = hasPre ? p.proj : 0;
+      if (!hasPre && (st === "pre_game" || st === "in_game")) noProj = true;
       let exp = 0;
       if (st === "complete") exp = pts || 0;
       else if (st === "in_game") exp = typeof g.left === "number" ? (pts || 0) + pre * g.left : Math.max(pts || 0, pre);
       else if (st === "pre_game") exp = pre;
       proj += exp;
-      return { ...p, game: g, status: st, pts, proj: st === "pre_game" || st === "in_game" ? r2(exp) : null };
+      return { ...p, game: g, status: st, pts, proj: hasPre && (st === "pre_game" || st === "in_game") ? r2(exp) : null };
     });
-    return { fixed: false, total: r2(total), proj: r2(proj), players, left, live };
+    return { fixed: false, total: r2(total), proj: noProj && !l.yahoo ? null : r2(proj), players, left, live };
   }
 
   /* ---------- Render ---------- */
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const fmt = n => n.toFixed(2);
+  const fmt = n => n == null ? "–" : n.toFixed(2);
   function gameLabel(p) {
     const g = p.game;
     if (!g) return { text: "No game this week" };
@@ -393,7 +382,7 @@
   function render() {
     const rows = CFG.teams.map(t => {
       const weeks = WEEKS.map(w => ({ week: w, ...weekResult(t, w) }));
-      return { team: t, weeks, total: r2(weeks.reduce((a, w) => a + w.total, 0)), proj: r2(weeks.reduce((a, w) => a + w.proj, 0)) };
+      return { team: t, weeks, total: r2(weeks.reduce((a, w) => a + w.total, 0)), proj: weeks.some(w => w.proj == null) ? null : r2(weeks.reduce((a, w) => a + w.proj, 0)) };
     }).sort((a, b) => b.total - a.total);
     const lead = rows[0] ? rows[0].total : 0;
     const anyScore = rows.some(r => r.total !== 0);
@@ -478,7 +467,7 @@
           const pg = el("div", "pgame");
           if (gl.live) { pg.append(el("span", "livetag", "LIVE")); pg.append(document.createTextNode(" · " + gl.text)); }
           else pg.textContent = gl.text;
-          if (p.proj != null) pg.append(document.createTextNode(" · proj " + p.proj.toFixed(1)));
+          if (p.proj != null) pg.append(document.createTextNode(" · proj " + p.proj.toFixed(2)));
           td.append(pg);
           tr.append(td);
           tr.append(el("td", "pts" + (p.pts == null ? " none" : ""), p.pts == null ? "–" : fmt(p.pts)));
@@ -510,7 +499,7 @@
     try {
       await loadSchedule();
       await Promise.all([...WEEKS.map(loadClock), loadYahoo()]);
-      await Promise.all(WEEKS.flatMap(w => [loadWeek(w), loadProj(w)]));
+      await Promise.all(WEEKS.flatMap(w => [loadWeek(w)]));
       state.updated = new Date();
       $("error").hidden = true;
       anyLive = render();
@@ -542,7 +531,7 @@
   $("league").textContent = CFG.league;
   document.title = CFG.league + ": Live Scoreboard";
   $("sub").textContent = "Two-week total · Weeks " + WEEKS.join(" + ") + " · " + CFG.scoringLabel;
-  $("note").textContent = "Scores and lineups come from Yahoo, read every 2 minutes during games. Projections are Rotowire's, adjusted for time left once a game starts.";
+  $("note").textContent = "Scores and lineups come from Yahoo, read every 2 minutes during games. Projections are Yahoo's, adjusted for time left once a game starts.";
   $("refresh").addEventListener("click", refresh);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   refresh();
