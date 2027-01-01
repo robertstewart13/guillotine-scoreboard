@@ -190,64 +190,32 @@
   <p class="note" id="note"></p>
 </div>
 
-<script src="lineups.js?v=10"></script>
+<script src="lineups.js?v=11"></script>
 <script>
 (() => {
   "use strict";
-  const BUILD = "10";
+  const BUILD = "11";
   const CFG = window.SCOREBOARD;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-  // ?weeks=15,16 lets you replay earlier weeks to check the math.
-  const qp = new URLSearchParams(location.search).get("weeks");
-  const WEEKS = qp ? qp.split(",").map(Number).filter(Boolean) : CFG.weeks;
-  const remap = qp ? Object.fromEntries(WEEKS.map((w, i) => [w, CFG.weeks[i]])) : null;
-
-  const state = { yahoo: null, stats: {}, done: {}, schedule: [], week: WEEKS[WEEKS.length - 1], updated: null, timer: null };
-
-  /* ---------- Scoring: Yahoo default rules, full PPR ---------- */
+  const WEEKS = CFG.weeks;
+  const state = { yahoo: null, schedule: [], week: WEEKS[WEEKS.length - 1], updated: null, timer: null };
   const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
-  function points(s, pos) {
-    if (!s) return null;
-    const g = k => Number(s[k]) || 0;
-    if (pos === "DEF") {
-      let p = g("sack") + 2 * g("int") + 2 * (g("fum_rec") + g("def_st_fum_rec")) + 6 * (g("def_td") + g("def_st_td"))
-            + 2 * g("safe") + 2 * g("blk_kick") + 2 * g("def_2pt");
-      const pa = g("pts_allow");
-      p += pa === 0 ? 10 : pa <= 6 ? 7 : pa <= 13 ? 4 : pa <= 20 ? 1 : pa <= 27 ? 0 : pa <= 34 ? -1 : -4;
-      return r2(p);
-    }
-    if (pos === "K") {
-      return r2(3 * (g("fgm_0_19") + g("fgm_20_29") + g("fgm_30_39")) + 4 * g("fgm_40_49") + 5 * g("fgm_50p") + g("xpm"));
-    }
-    return r2(
-      g("pass_yd") / 25 + 4 * g("pass_td") - g("pass_int") + (CFG.pickSixThrown || 0) * g("pass_int_td") + 2 * g("pass_2pt")
-      + g("rush_yd") / 10 + 6 * g("rush_td") + 2 * g("rush_2pt")
-      + g("rec") * CFG.pointsPerCatch + g("rec_yd") / 10 + 6 * g("rec_td") + 2 * g("rec_2pt")
-      - 2 * g("fum_lost") + 6 * (g("st_td") + g("fum_rec_td"))
-    );
-  }
 
+  // All points and projections come from Yahoo. Nothing on this page calculates fantasy points.
   /* ---------- Data ---------- */
-  const POS = ["QB", "RB", "WR", "TE", "K", "DEF"].map(p => "position[]=" + p).join("&");
   async function getJSON(url) {
     const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     return res.json();
   }
-  const IDS = new Set();
-  for (const t of CFG.teams) {
-    for (const p of t.lineup || []) IDS.add(p.id);
-    for (const o of Object.values(t.byWeek || {})) for (const p of o.lineup || []) IDS.add(p.id);
-  }
   const weekGames = w => state.schedule.filter(g => g.week === w);
-  const allAre = (w, st, key = "status") => { const gs = weekGames(w); return gs.length > 0 && gs.every(g => g[key] === st); };
+  const allAre = (w, st) => { const gs = weekGames(w); return gs.length > 0 && gs.every(g => g.status === st); };
 
+  // Schedule and game clock only: opponents, kickoff times, time left.
   async function loadSchedule() {
-    const rows = await getJSON(`https://api.sleeper.app/schedule/nfl/regular/${CFG.season}`);
-    for (const g of rows) g.feedStatus = g.status;
-    state.schedule = rows;
+    try { state.schedule = await getJSON(`https://api.sleeper.app/schedule/nfl/regular/${CFG.season}`); } catch (e) { /* keep the last one */ }
   }
   // Live game clock and kickoff times. Optional: the page still works if this fails.
   const CLOCK_TEAM = { WSH: "WAS" };
@@ -274,21 +242,9 @@
       }
     } catch (e) { /* keep the schedule feed's own status */ }
   }
-  async function loadWeek(week) {
-    if (state.done[week]) return;
-    if (allAre(week, "pre_game")) { state.stats[week] = {}; return; }
-    const minute = Math.floor(Date.now() / 60000);
-    const rows = await getJSON(`https://api.sleeper.com/stats/nfl/${CFG.season}/${week}?season_type=regular&${POS}&t=${minute}`);
-    const map = {};
-    for (const r of rows) map[r.player_id] = r.stats;
-    state.stats[week] = map;
-    // Stop re-fetching a week once it has been over for two days (stat corrections are in by then).
-    const cutoff = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
-    if (allAre(week, "complete", "feedStatus") && weekGames(week).every(g => g.date < cutoff)) state.done[week] = true;
-  }
   // Yahoo's own points and current starters, pushed from a signed-in Yahoo session. Optional.
   async function loadYahoo() {
-    if (!CFG.yahooRepo || remap) return;
+    if (!CFG.yahooRepo) return;
     const base = `https://raw.githubusercontent.com/${CFG.yahooRepo}/data/`;
     const minute = Math.floor(Date.now() / 60000);
     // This minute's file first (never a stale cached copy), then the plain file.
@@ -308,11 +264,9 @@
 
   /* ---------- Model ---------- */
   const lineupFor = (team, week) => {
-    const cw = remap ? remap[week] : week;
     const y = state.yahoo;
-    if (!remap && y && y.week === week && team.key && y.teams[team.key]) return { players: y.teams[team.key], yahoo: true, fresh: Date.now() - Date.parse(y.at) < YAHOO_FRESH };
-    const o = team.byWeek && team.byWeek[cw];
-    if (o && typeof o.total === "number" && !remap) return { fixed: o.total };
+    if (y && y.week === week && y.teams[team.key]) return { players: y.teams[team.key], yahoo: true, fresh: Date.now() - Date.parse(y.at) < YAHOO_FRESH };
+    const o = team.byWeek && team.byWeek[week];
     return { players: (o && o.lineup) || team.lineup || [] };
   };
   function gameFor(nfl, week) {
@@ -320,23 +274,17 @@
   }
   function weekResult(team, week) {
     const l = lineupFor(team, week);
-    if ("fixed" in l) return { fixed: true, total: l.fixed, proj: l.fixed, players: [], left: 0, live: 0 };
-    const stats = state.stats[week] || {};
     let noProj = false;
     let total = 0, proj = 0, left = 0, live = 0;
     const players = l.players.map(p => {
       const g = gameFor(p.nfl, week);
       let st = g ? g.status : "none";
-      const feed = st === "pre_game" || st === "none" ? null : points(stats[p.id], p.pos);
-      let pts = feed;
-      if (pts == null && (st === "in_game" || st === "complete")) pts = p.pos === "DEF" && !stats[p.id] ? null : 0;
-      if (l.yahoo && p.st) {
-        // Yahoo wins when the game is final or the read is fresh; otherwise the live feed fills in.
-        const yp = typeof p.pts === "number" ? p.pts : null;
-        if (p.st === "final" && yp != null) { st = "complete"; pts = yp; }
-        else if (l.fresh) { st = p.st === "live" ? "in_game" : p.st === "final" ? "complete" : "pre_game"; pts = st === "pre_game" ? null : (yp != null ? yp : 0); }
-        else if (feed == null && yp != null && st !== "pre_game") pts = yp;
-      }
+      // Yahoo's points only. If a read is late, the last Yahoo number stays up.
+      let pts = typeof p.pts === "number" ? p.pts : null;
+      if (p.st === "final" || (!l.yahoo && pts != null)) st = "complete";
+      else if (l.fresh && p.st) st = p.st === "live" ? "in_game" : "pre_game";
+      if (st === "pre_game" || st === "none") pts = null;
+      else if (pts == null && l.fresh) pts = 0;
       if (st === "pre_game") left++;
       if (st === "in_game") live++;
       if (pts != null) total += pts;
@@ -347,7 +295,7 @@
       if (!hasPre && (st === "pre_game" || st === "in_game")) noProj = true;
       let exp = 0;
       if (st === "complete") exp = pts || 0;
-      else if (st === "in_game") exp = typeof g.left === "number" ? (pts || 0) + pre * g.left : Math.max(pts || 0, pre);
+      else if (st === "in_game") exp = g && typeof g.left === "number" ? (pts || 0) + pre * g.left : Math.max(pts || 0, pre);
       else if (st === "pre_game") exp = pre;
       proj += exp;
       return { ...p, game: g, status: st, pts, proj: hasPre && (st === "pre_game" || st === "in_game") ? r2(exp) : null };
@@ -360,7 +308,7 @@
   const fmt = n => n == null ? "–" : n.toFixed(2);
   function gameLabel(p) {
     const g = p.game;
-    if (!g) return { text: "No game this week" };
+    if (!g) return { text: p.status === "complete" ? "Final" : "" };
     const vs = g.home === p.nfl ? "vs " + g.away : "@ " + g.home;
     if (p.status === "in_game") return { live: true, text: vs };
     if (p.status === "complete") return { text: "Final · " + vs };
@@ -482,10 +430,10 @@
     const t = state.updated ? state.updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
     let src = "Updated " + t;
     const y = state.yahoo;
-    if (y && !remap && WEEKS.includes(y.week)) {
+    if (y && WEEKS.includes(y.week)) {
       const age = Date.now() - Date.parse(y.at);
       const yt = new Date(y.at).toLocaleString([], age > 12 * 3600000 ? { weekday: "short", hour: "numeric", minute: "2-digit" } : { hour: "numeric", minute: "2-digit" });
-      src = age < YAHOO_FRESH || !anyLive ? "Yahoo scores as of " + yt : "Live feed · last Yahoo read " + yt;
+      src = "Yahoo scores as of " + yt + (anyLive && age >= YAHOO_FRESH ? " (update delayed)" : "");
     }
     $("status").textContent = (anyLive ? "Games in progress · " : "") + src;
     return anyLive;
@@ -499,12 +447,12 @@
     try {
       await loadSchedule();
       await Promise.all([...WEEKS.map(loadClock), loadYahoo()]);
-      await Promise.all(WEEKS.flatMap(w => [loadWeek(w)]));
+      if (!state.yahoo) throw new Error("no Yahoo read");
       state.updated = new Date();
       $("error").hidden = true;
       anyLive = render();
     } catch (e) {
-      $("error").textContent = "Couldn't reach the stats feed just now. Showing the last scores loaded; it will try again shortly.";
+      $("error").textContent = "Couldn't load Yahoo scores just now. Showing the last scores loaded; it will try again shortly.";
       $("error").hidden = false;
       if (state.updated) render();
     }
