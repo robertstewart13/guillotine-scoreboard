@@ -11,6 +11,7 @@ window.SCOREBOARD = {
   scoringLabel: "Full PPR",
   pointsPerCatch: 1,
   pickSixThrown: -2,
+  prizes: [200, 100, 60],   // 1st, 2nd, 3rd place
   yahooRepo: "robertstewart13/guillotine-scoreboard",
   teams: [
     {

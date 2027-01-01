@@ -76,6 +76,9 @@
   }
   .row.first .rank { border-color: var(--lead); color: var(--lead); }
   .row.last .rank { border-color: var(--blade); color: var(--blade); }
+  .place { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .prize { font-family: var(--display); font-weight: 700; font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
+  .row.first .prize { color: var(--lead); }
   .cteam { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .cteam .logo { width: 32px; height: 32px; border-width: 1px; flex: none; }
   .who { min-width: 0; }
@@ -378,7 +381,11 @@
       const logo = logoFor(r.team);
       if (logo) badge.append(logo);
       badge.append(el("div", "rank", String(i + 1)));
-      row.append(badge);
+      const place = el("div", "place");
+      place.append(badge);
+      const prize = (CFG.prizes || [])[i];
+      if (prize != null) place.append(el("div", "prize", "$" + prize));
+      row.append(place);
       const who = el("div", "who");
       who.append(el("div", "team", r.team.name));
       const meta = el("div", "meta");
