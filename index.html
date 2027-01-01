@@ -135,7 +135,9 @@
   .pgame { color: var(--muted); font-size: 12.5px; }
   .pgame .livetag { color: var(--live); font-weight: 600; }
   td.pts { width: 68px; padding-right: 14px; text-align: right; font-family: var(--display); font-weight: 600; font-size: 22px; font-variant-numeric: tabular-nums; }
+  td.pts { line-height: 1.15; }
   td.pts.none { color: var(--muted); }
+  .pproj { font-family: var(--body, inherit); font-weight: 400; font-size: 13px; color: var(--muted); }
   .fixed { padding: 18px 14px; color: var(--muted); font-size: 14px; }
 
   .note { color: var(--muted); font-size: 12.5px; margin-top: 22px; max-width: 70ch; }
@@ -190,11 +192,11 @@
   <p class="note" id="note"></p>
 </div>
 
-<script src="lineups.js?v=11"></script>
+<script src="lineups.js?v=12"></script>
 <script>
 (() => {
   "use strict";
-  const BUILD = "11";
+  const BUILD = "12";
   const CFG = window.SCOREBOARD;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -359,9 +361,14 @@
       wk.append(document.createTextNode("Week " + cw.week + " "), el("b", null, fmt(cw.total)));
       sp.append(wk);
       if (!cw.fixed) {
-        if (cw.live) sp.append(el("span", "livetag", cw.live + " playing"));
-        if (cw.left) sp.append(el("span", null, cw.left + " to play"));
+        // Players whose games have started (playing or finished), out of the lineup.
+        const n = cw.players.length, started = n - cw.left;
         if (!cw.live && !cw.left) sp.append(el("span", null, "Final"));
+        else {
+          const c = el("span", cw.live ? "livetag" : null, started + "/" + n);
+          c.title = started + " of " + n + " players have started";
+          sp.append(c);
+        }
       }
       row.append(sp);
       const pr = el("div", "proj");
@@ -415,10 +422,11 @@
           const pg = el("div", "pgame");
           if (gl.live) { pg.append(el("span", "livetag", "LIVE")); pg.append(document.createTextNode(" · " + gl.text)); }
           else pg.textContent = gl.text;
-          if (p.proj != null) pg.append(document.createTextNode(" · proj " + p.proj.toFixed(2)));
           td.append(pg);
           tr.append(td);
-          tr.append(el("td", "pts" + (p.pts == null ? " none" : ""), p.pts == null ? "–" : fmt(p.pts)));
+          const pt = el("td", "pts" + (p.pts == null ? " none" : ""), p.pts == null ? "–" : fmt(p.pts));
+          if (p.proj != null) { const pj = el("div", "pproj", p.proj.toFixed(2)); pj.title = "Projected"; pt.append(pj); }
+          tr.append(pt);
           table.append(tr);
         });
         card.append(table);
