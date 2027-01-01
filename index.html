@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guillotine Final: Live Scoreboard</title>
+<meta name="description" content="Live two-week scoreboard for the final three teams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e1412;
+    --panel: #161f1c;
+    --panel-2: #1c2723;
+    --line: #2a3833;
+    --text: #eef2ec;
+    --muted: #94a39b;
+    --blade: #e5484d;
+    --lead: #f2c14e;
+    --live: #4ade80;
+    --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.4;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 20px 14px 48px; }
+
+  header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 18px; }
+  h1 {
+    font-family: var(--display); font-weight: 700; font-size: clamp(30px, 7vw, 46px);
+    line-height: 1; letter-spacing: .01em; text-transform: uppercase; margin: 0;
+    text-wrap: balance;
+  }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .status { color: var(--muted); font-size: 13px; text-align: right; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.live { background: var(--live); box-shadow: 0 0 0 0 rgba(74,222,128,.6); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+  @media (prefers-reduced-motion: reduce) { .dot.live { animation: none; } }
+  button.refresh {
+    font: inherit; font-size: 13px; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer;
+  }
+  button.refresh:hover { border-color: var(--muted); }
+  button:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--lead); outline-offset: 2px; }
+
+  /* Standings */
+  .standings { display: grid; gap: 10px; margin-bottom: 26px; }
+  .row {
+    display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 4px 12px;
+    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line);
+    border-radius: 8px; padding: 12px 14px;
+  }
+  .row.first { border-left-color: var(--lead); }
+  .row.last { border-left-color: var(--blade); }
+  .rank { font-family: var(--display); font-weight: 700; font-size: 38px; line-height: 1; color: var(--muted); }
+  .row.first .rank { color: var(--lead); }
+  .row.last .rank { color: var(--blade); }
+  .who { min-width: 0; }
+  .team { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .meta .tag { color: var(--blade); font-weight: 600; }
+  .row.first .meta .tag { color: var(--lead); }
+  .total { text-align: right; }
+  .total .n { font-family: var(--display); font-weight: 700; font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .lbl { font-family: var(--display); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .total .proj { margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .total .proj b { font-family: var(--display); font-weight: 600; font-size: 22px; margin-left: 6px; color: var(--text); }
+  .wkbox { text-align: right; }
+  .wkproj { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .splits { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; }
+  .splits b { color: var(--text); font-weight: 600; }
+
+  /* Week tabs */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  h2 { font-family: var(--display); font-weight: 600; font-size: 22px; text-transform: uppercase; letter-spacing: .03em; margin: 0; }
+  .tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .tabs button {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: transparent;
+    border: 0; padding: 8px 16px; cursor: pointer;
+  }
+  .tabs button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+  /* Lineups */
+  .lineups { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  @media (min-width: 860px) { .lineups { grid-template-columns: repeat(3, 1fr); } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+  .card-head .team { font-size: 20px; }
+  .card-head .wk { font-family: var(--display); font-weight: 700; font-size: 28px; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.slot { width: 46px; padding-left: 14px; color: var(--muted); font-family: var(--display); font-weight: 600; font-size: 15px; text-transform: uppercase; }
+  td.p { min-width: 0; }
+  .pname { font-weight: 500; overflow-wrap: anywhere; }
+  .pgame { color: var(--muted); font-size: 12.5px; }
+  .pgame .livetag { color: var(--live); font-weight: 600; }
+  td.pts { width: 68px; padding-right: 14px; text-align: right; font-family: var(--display); font-weight: 600; font-size: 22px; font-variant-numeric: tabular-nums; }
+  td.pts.none { color: var(--muted); }
+  .fixed { padding: 18px 14px; color: var(--muted); font-size: 14px; }
+
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 22px; max-width: 70ch; }
+  .error { background: #3a1719; border: 1px solid var(--blade); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 id="league">Guillotine Final</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="status" role="status" aria-live="polite">Loading scores…</span>
+      <button class="refresh" id="refresh" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <div class="error" id="error" hidden></div>
+
+  <section class="standings" id="standings" aria-label="Standings"></section>
+
+  <div class="bar">
+    <h2>Lineups</h2>
+    <div class="tabs" id="tabs" role="group" aria-label="Week"></div>
+  </div>
+  <section class="lineups" id="lineups"></section>
+
+  <p class="note" id="note"></p>
+</div>
+
+<script src="lineups.js"></script>
+<script>
+(() => {
+  "use strict";
+  const CFG = window.SCOREBOARD;
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // ?weeks=15,16 lets you replay earlier weeks to check the math.
+  const qp = new URLSearchParams(location.search).get("weeks");
+  const WEEKS = qp ? qp.split(",").map(Number).filter(Boolean) : CFG.weeks;
+  const remap = qp ? Object.fromEntries(WEEKS.map((w, i) => [w, CFG.weeks[i]])) : null;
+
+  const state = { stats: {}, proj: {}, projAt: {}, done: {}, schedule: [], week: WEEKS[WEEKS.length - 1], updated: null, timer: null };
+
+  /* ---------- Scoring: Yahoo default rules, full PPR ---------- */
+  const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+  function points(s, pos) {
+    if (!s) return null;
+    const g = k => Number(s[k]) || 0;
+    if (pos === "DEF") {
+      let p = g("sack") + 2 * g("int") + 2 * (g("fum_rec") + g("def_st_fum_rec")) + 6 * (g("def_td") + g("def_st_td"))
+            + 2 * g("safe") + 2 * g("blk_kick") + 2 * g("def_2pt");
+      const pa = g("pts_allow");
+      p += pa === 0 ? 10 : pa <= 6 ? 7 : pa <= 13 ? 4 : pa <= 20 ? 1 : pa <= 27 ? 0 : pa <= 34 ? -1 : -4;
+      return r2(p);
+    }
+    if (pos === "K") {
+      return r2(3 * (g("fgm_0_19") + g("fgm_20_29") + g("fgm_30_39")) + 4 * g("fgm_40_49") + 5 * g("fgm_50p") + g("xpm"));
+    }
+    return r2(
+      g("pass_yd") / 25 + 4 * g("pass_td") - g("pass_int") + (CFG.pickSixThrown || 0) * g("pass_int_td") + 2 * g("pass_2pt")
+      + g("rush_yd") / 10 + 6 * g("rush_td") + 2 * g("rush_2pt")
+      + g("rec") * CFG.pointsPerCatch + g("rec_yd") / 10 + 6 * g("rec_td") + 2 * g("rec_2pt")
+      - 2 * g("fum_lost") + 6 * (g("st_td") + g("fum_rec_td"))
+    );
+  }
+
+  /* ---------- Data ---------- */
+  const POS = ["QB", "RB", "WR", "TE", "K", "DEF"].map(p => "position[]=" + p).join("&");
+  async function getJSON(url) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+  }
+  const IDS = new Set();
+  for (const t of CFG.teams) {
+    for (const p of t.lineup || []) IDS.add(p.id);
+    for (const o of Object.values(t.byWeek || {})) for (const p of o.lineup || []) IDS.add(p.id);
+  }
+  const weekGames = w => state.schedule.filter(g => g.week === w);
+  const allAre = (w, st, key = "status") => { const gs = weekGames(w); return gs.length > 0 && gs.every(g => g[key] === st); };
+
+  async function loadSchedule() {
+    const rows = await getJSON(`https://api.sleeper.app/schedule/nfl/regular/${CFG.season}`);
+    for (const g of rows) g.feedStatus = g.status;
+    state.schedule = rows;
+  }
+  // Live game clock and kickoff times. Optional: the page still works if this fails.
+  const CLOCK_TEAM = { WSH: "WAS" };
+  async function loadClock(week) {
+    if (allAre(week, "complete")) return;
+    try {
+      const d = await getJSON(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=${week}&seasontype=2&dates=${CFG.season}`);
+      for (const ev of d.events || []) {
+        const c = ev.competitions && ev.competitions[0];
+        const home = c && c.competitors.find(t => t.homeAway === "home");
+        if (!home) continue;
+        const abbr = CLOCK_TEAM[home.team.abbreviation] || home.team.abbreviation;
+        const g = state.schedule.find(x => x.week === week && x.home === abbr);
+        if (!g) continue;
+        const st = c.status || {};
+        const kind = st.type && st.type.state;
+        g.kick = ev.date;
+        if (kind === "in") {
+          g.status = "in_game";
+          g.left = Math.max(0, Math.min(1, ((4 - (st.period || 1)) * 900 + (st.clock || 0)) / 3600));
+        } else if (kind === "post") {
+          g.status = "complete";
+        }
+      }
+    } catch (e) { /* keep the schedule feed's own status */ }
+  }
+  async function loadWeek(week) {
+    if (state.done[week]) return;
+    if (allAre(week, "pre_game")) { state.stats[week] = {}; return; }
+    const minute = Math.floor(Date.now() / 60000);
+    const rows = await getJSON(`https://api.sleeper.com/stats/nfl/${CFG.season}/${week}?season_type=regular&${POS}&t=${minute}`);
+    const map = {};
+    for (const r of rows) map[r.player_id] = r.stats;
+    state.stats[week] = map;
+    // Stop re-fetching a week once it has been over for two days (stat corrections are in by then).
+    const cutoff = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+    if (allAre(week, "complete", "feedStatus") && weekGames(week).every(g => g.date < cutoff)) state.done[week] = true;
+  }
+  // Pre-game projections. Optional; refreshed every 30 minutes.
+  async function loadProj(week) {
+    if (allAre(week, "complete")) return;
+    if (state.proj[week] && Date.now() - state.projAt[week] < 30 * 60000) return;
+    try {
+      const rows = await getJSON(`https://api.sleeper.com/projections/nfl/${CFG.season}/${week}?season_type=regular&${POS}`);
+      const map = {};
+      for (const r of rows) if (IDS.has(r.player_id)) map[r.player_id] = r.stats;
+      state.proj[week] = map;
+      state.projAt[week] = Date.now();
+    } catch (e) { /* projections are optional */ }
+  }
+
+  /* ---------- Model ---------- */
+  const lineupFor = (team, week) => {
+    const cw = remap ? remap[week] : week;
+    const o = team.byWeek && team.byWeek[cw];
+    if (o && typeof o.total === "number" && !remap) return { fixed: o.total };
+    return { players: (o && o.lineup) || team.lineup || [] };
+  };
+  function gameFor(nfl, week) {
+    return state.schedule.find(g => g.week === week && (g.home === nfl || g.away === nfl));
+  }
+  function weekResult(team, week) {
+    const l = lineupFor(team, week);
+    if ("fixed" in l) return { fixed: true, total: l.fixed, proj: l.fixed, players: [], left: 0, live: 0 };
+    const stats = state.stats[week] || {};
+    const pj = state.proj[week] || {};
+    let total = 0, proj = 0, left = 0, live = 0;
+    const players = l.players.map(p => {
+      const g = gameFor(p.nfl, week);
+      const st = g ? g.status : "none";
+      let pts = st === "pre_game" || st === "none" ? null : points(stats[p.id], p.pos);
+      if (pts == null && (st === "in_game" || st === "complete")) pts = p.pos === "DEF" && !stats[p.id] ? null : 0;
+      if (st === "pre_game") left++;
+      if (st === "in_game") live++;
+      if (pts != null) total += pts;
+      // Expected final: actual when done, projection before kickoff,
+      // and points so far plus the projection scaled by time left during a game.
+      const pre = pj[p.id] ? points(pj[p.id], p.pos) : 0;
+      let exp = 0;
+      if (st === "complete") exp = pts || 0;
+      else if (st === "in_game") exp = typeof g.left === "number" ? (pts || 0) + pre * g.left : Math.max(pts || 0, pre);
+      else if (st === "pre_game") exp = pre;
+      proj += exp;
+      return { ...p, game: g, status: st, pts, proj: st === "pre_game" || st === "in_game" ? r2(exp) : null };
+    });
+    return { fixed: false, total: r2(total), proj: r2(proj), players, left, live };
+  }
+
+  /* ---------- Render ---------- */
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const fmt = n => n.toFixed(2);
+  function gameLabel(p) {
+    const g = p.game;
+    if (!g) return { text: "No game this week" };
+    const vs = g.home === p.nfl ? "vs " + g.away : "@ " + g.home;
+    if (p.status === "in_game") return { live: true, text: vs };
+    if (p.status === "complete") return { text: "Final · " + vs };
+    if (g.kick) return { text: new Date(g.kick).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) + " · " + vs };
+    const d = new Date(g.date + "T12:00:00Z");
+    return { text: DAYS[d.getUTCDay()] + " · " + vs };
+  }
+
+  function render() {
+    const rows = CFG.teams.map(t => {
+      const weeks = WEEKS.map(w => ({ week: w, ...weekResult(t, w) }));
+      return { team: t, weeks, total: r2(weeks.reduce((a, w) => a + w.total, 0)), proj: r2(weeks.reduce((a, w) => a + w.proj, 0)) };
+    }).sort((a, b) => b.total - a.total);
+    const lead = rows[0] ? rows[0].total : 0;
+    const anyScore = rows.some(r => r.total !== 0);
+    const anyLive = state.schedule.some(g => WEEKS.includes(g.week) && g.status === "in_game");
+
+    // Standings
+    const st = $("standings"); st.textContent = "";
+    rows.forEach((r, i) => {
+      const row = el("div", "row" + (anyScore && i === 0 ? " first" : "") + (anyScore && i === rows.length - 1 ? " last" : ""));
+      row.append(el("div", "rank", String(i + 1)));
+      const who = el("div", "who");
+      who.append(el("div", "team", r.team.name));
+      const meta = el("div", "meta");
+      if (anyScore && i === 0) meta.append(el("span", "tag", "Leading"));
+      else if (anyScore && i === rows.length - 1) meta.append(el("span", "tag", "On the block"));
+      const extra = [];
+      if (r.team.manager) extra.push(r.team.manager);
+      if (anyScore && i > 0) extra.push(fmt(r2(lead - r.total)) + " back");
+      if (extra.length) meta.append(document.createTextNode((meta.childNodes.length ? " · " : "") + extra.join(" · ")));
+      who.append(meta);
+      row.append(who);
+      const tot = el("div", "total");
+      tot.append(el("div", "lbl", "Live"));
+      tot.append(el("div", "n", fmt(r.total)));
+      const pr = el("div", "proj");
+      pr.append(el("span", "lbl", "Projected"), el("b", null, fmt(r.proj)));
+      tot.append(pr);
+      row.append(tot);
+      const sp = el("div", "splits");
+      r.weeks.forEach(w => {
+        const s = el("span");
+        s.append(document.createTextNode("Wk " + w.week + " "));
+        s.append(el("b", null, fmt(w.total)));
+        if (!w.fixed) {
+          const bits = [];
+          if (w.live || w.left) bits.push("proj " + fmt(w.proj));
+          if (w.live) bits.push(w.live + " playing");
+          if (w.left) bits.push(w.left + " to play");
+          if (bits.length) s.append(document.createTextNode(" · " + bits.join(", ")));
+        }
+        sp.append(s);
+      });
+      row.append(sp);
+      st.append(row);
+    });
+
+    // Tabs
+    const tabs = $("tabs"); tabs.textContent = "";
+    [...WEEKS].reverse().forEach(w => {
+      const b = el("button", null, "Week " + w);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(w === state.week));
+      b.addEventListener("click", () => { state.week = w; render(); });
+      tabs.append(b);
+    });
+
+    // Lineups
+    const lu = $("lineups"); lu.textContent = "";
+    rows.forEach(r => {
+      const w = r.weeks.find(x => x.week === state.week);
+      const card = el("div", "card");
+      const head = el("div", "card-head");
+      const hr = el("div", "wkbox");
+      hr.append(el("div", "wk", fmt(w.total)));
+      if (!w.fixed && (w.live || w.left)) hr.append(el("div", "wkproj", "proj " + fmt(w.proj)));
+      head.append(el("div", "team", r.team.name), hr);
+      card.append(head);
+      if (w.fixed) {
+        card.append(el("div", "fixed", "Final score entered from Yahoo."));
+      } else if (!w.players.length) {
+        card.append(el("div", "fixed", "Lineup not entered yet."));
+      } else {
+        const table = el("table");
+        w.players.forEach(p => {
+          const tr = el("tr");
+          tr.append(el("td", "slot", p.slot));
+          const td = el("td", "p");
+          td.append(el("div", "pname", p.name + (p.pos === "DEF" ? "" : " · " + p.nfl)));
+          const gl = gameLabel(p);
+          const pg = el("div", "pgame");
+          if (gl.live) { pg.append(el("span", "livetag", "LIVE")); pg.append(document.createTextNode(" · " + gl.text)); }
+          else pg.textContent = gl.text;
+          if (p.proj != null) pg.append(document.createTextNode(" · proj " + p.proj.toFixed(1)));
+          td.append(pg);
+          tr.append(td);
+          tr.append(el("td", "pts" + (p.pts == null ? " none" : ""), p.pts == null ? "–" : fmt(p.pts)));
+          table.append(tr);
+        });
+        card.append(table);
+      }
+      lu.append(card);
+    });
+
+    $("dot").className = "dot" + (anyLive ? " live" : "");
+    const t = state.updated ? state.updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+    $("status").textContent = (anyLive ? "Games in progress · " : "") + "Updated " + t;
+    return anyLive;
+  }
+
+  /* ---------- Loop ---------- */
+  async function refresh() {
+    clearTimeout(state.timer);
+    let anyLive = false;
+    try {
+      await loadSchedule();
+      await Promise.all(WEEKS.map(loadClock));
+      await Promise.all(WEEKS.flatMap(w => [loadWeek(w), loadProj(w)]));
+      state.updated = new Date();
+      $("error").hidden = true;
+      anyLive = render();
+    } catch (e) {
+      $("error").textContent = "Couldn't reach the stats feed just now. Showing the last scores loaded; it will try again shortly.";
+      $("error").hidden = false;
+      if (state.updated) render();
+    }
+    if (!document.hidden) state.timer = setTimeout(refresh, anyLive ? 60000 : 300000);
+  }
+
+  $("league").textContent = CFG.league;
+  document.title = CFG.league + ": Live Scoreboard";
+  $("sub").textContent = "Two-week total · Weeks " + WEEKS.join(" + ") + " · " + CFG.scoringLabel;
+  $("note").textContent = "Scores come from a public stats feed and can trail the live game by a few minutes. Points use this league's Yahoo scoring rules (" + CFG.scoringLabel + "); stat corrections can shift a final by a fraction. The page refreshes itself every minute while games are on. Projected totals add each remaining player's projection (Rotowire, so they will not match Yahoo's projections exactly); during a game a player's projection is points so far plus the pre-game projection scaled by the time left.";
+  $("refresh").addEventListener("click", refresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  refresh();
+})();
+</script>
+</body>
+</html>
