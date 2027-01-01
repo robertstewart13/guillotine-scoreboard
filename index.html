@@ -40,7 +40,7 @@
   header.top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; margin-bottom: 18px; }
   .league-logo { width: 76px; height: 76px; border-radius: 12px; object-fit: cover; display: block; }
   h1 {
-    font-family: var(--display); font-weight: 700; font-size: clamp(30px, 7vw, 46px);
+    font-family: var(--display); font-weight: 700; font-size: clamp(20px, 7.2vw, 46px); white-space: nowrap;
     line-height: 1; letter-spacing: .01em; text-transform: uppercase; margin: 0;
     text-wrap: balance;
   }
@@ -85,17 +85,23 @@
   .livetag { color: var(--live); font-weight: 600; }
   .cteam { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .cteam .logo { width: 32px; height: 32px; border-width: 1px; flex: none; }
-  .who { min-width: 0; }
-  .team { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; }
+  .row .badge { grid-row: 1 / span 2; }
+  .who { min-width: 0; grid-column: 2 / -1; }
+  .team { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; text-transform: uppercase; white-space: nowrap; }
   .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
   .meta .tag { color: var(--blade); font-weight: 600; }
   .row.first .meta .tag { color: var(--lead); }
-  .total { text-align: right; }
+  .total { text-align: right; white-space: nowrap; }
+  .total .n { margin-left: 8px; }
+  .row .meta { margin-top: 0; align-self: start; grid-row: 2; grid-column: 2; }
+  .row .total { grid-row: 2; grid-column: 2 / -1; justify-self: end; }
+  .row .prize, .row .splits, .row .proj { grid-row: 3; }
+  .row .proj { grid-column: 3; }
   .total .n { font-family: var(--display); font-weight: 700; font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
   .lbl { font-family: var(--display); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .row .proj { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .row .proj b { font-family: var(--display); font-weight: 600; font-size: 22px; margin-left: 6px; color: var(--text); }
-  .row .diff { grid-column: 2 / -1; }
+  .row .diff { grid-row: 4; grid-column: 2 / -1; }
   .row .diff b { color: var(--blade); }
   .wkbox { text-align: right; }
   .wkproj { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -115,7 +121,7 @@
 
   /* Lineups */
   .lineups { display: grid; gap: 14px; grid-template-columns: 1fr; }
-  @media (min-width: 860px) { .lineups { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 1080px) { .lineups { grid-template-columns: repeat(3, 1fr); } }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
   .card-head .team { font-size: 20px; }
@@ -136,11 +142,14 @@
   .error { background: #3a1719; border: 1px solid var(--blade); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 14px; }
   [hidden] { display: none !important; }
 
+  /* Very small phones */
+  @media (max-width: 350px) { .card-head .cteam .team { font-size: 16px !important; } }
   /* Phones */
   @media (max-width: 560px) {
     .wrap { padding: 14px 10px 40px; }
     header.top { margin-bottom: 12px; }
-    .league-logo { width: 64px; height: 64px; }
+    header.top { gap: 10px 12px; }
+    .league-logo { width: 56px; height: 56px; }
     .row { grid-template-columns: 48px 1fr auto; gap: 4px 10px; padding: 12px 12px 10px; }
     .badge, .row .badge .logo { width: 48px; height: 48px; }
     .team { font-size: 20px; }
@@ -181,11 +190,11 @@
   <p class="note" id="note"></p>
 </div>
 
-<script src="lineups.js?v=8"></script>
+<script src="lineups.js?v=9"></script>
 <script>
 (() => {
   "use strict";
-  const BUILD = "8";
+  const BUILD = "9";
   const CFG = window.SCOREBOARD;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -401,11 +410,9 @@
       row.append(badge);
       const who = el("div", "who");
       who.append(el("div", "team", r.team.name));
-      if (r.team.manager) who.append(el("div", "meta", r.team.manager));
-      row.append(who);
+      row.append(who, el("div", "meta", r.team.manager || ""));
       const tot = el("div", "total");
-      tot.append(el("div", "lbl", "Live"));
-      tot.append(el("div", "n", fmt(r.total)));
+      tot.append(el("span", "lbl", "Live"), el("span", "n", fmt(r.total)));
       row.append(tot);
       const prize = (CFG.prizes || [])[i];
       row.append(el("div", "prize", prize != null ? "$" + prize : ""));
