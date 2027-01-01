@@ -79,6 +79,9 @@
   .place { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .prize { font-family: var(--display); font-weight: 700; font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
   .row.first .prize { color: var(--lead); }
+  .logo.initials { display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 18px; color: var(--muted); }
+  .cteam .logo.initials { font-size: 12px; }
+  .livetag { color: var(--live); font-weight: 600; }
   .cteam { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .cteam .logo { width: 32px; height: 32px; border-width: 1px; flex: none; }
   .who { min-width: 0; }
@@ -94,7 +97,7 @@
   .total .diff b { color: var(--blade); }
   .wkbox { text-align: right; }
   .wkproj { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  .splits { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; }
+  .splits { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; }
   .splits b { color: var(--text); font-weight: 600; }
 
   /* Week tabs */
@@ -176,10 +179,11 @@
   <p class="note" id="note"></p>
 </div>
 
-<script src="lineups.js"></script>
+<script src="lineups.js?v=7"></script>
 <script>
 (() => {
   "use strict";
+  const BUILD = "7";
   const CFG = window.SCOREBOARD;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -357,10 +361,12 @@
   }
 
   function logoFor(team) {
-    if (!team.logo) return null;
+    const initials = () => el("div", "logo initials", team.name.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase());
+    if (!team.logo) return initials();
     const im = el("img", "logo");
-    im.src = team.logo; im.alt = ""; im.decoding = "async"; im.referrerPolicy = "no-referrer";
-    im.addEventListener("error", () => im.remove());
+    im.alt = ""; im.decoding = "async";
+    im.addEventListener("error", () => im.replaceWith(initials()));
+    im.src = team.logo;
     return im;
   }
 
@@ -376,7 +382,7 @@
     // Standings
     const st = $("standings"); st.textContent = "";
     rows.forEach((r, i) => {
-      const row = el("div", "row" + (anyScore && i === 0 ? " first" : "") + (anyScore && i === rows.length - 1 ? " last" : ""));
+      const row = el("div", "row" + (anyScore && i === 0 ? " first" : ""));
       const badge = el("div", "badge");
       const logo = logoFor(r.team);
       if (logo) badge.append(logo);
@@ -388,13 +394,7 @@
       row.append(place);
       const who = el("div", "who");
       who.append(el("div", "team", r.team.name));
-      const meta = el("div", "meta");
-      if (anyScore && i === 0) meta.append(el("span", "tag", "Leading"));
-      else if (anyScore && i === rows.length - 1) meta.append(el("span", "tag", "On the block"));
-      const extra = [];
-      if (r.team.manager) extra.push(r.team.manager);
-      if (extra.length) meta.append(document.createTextNode((meta.childNodes.length ? " · " : "") + extra.join(" · ")));
-      who.append(meta);
+      if (r.team.manager) who.append(el("div", "meta", r.team.manager));
       row.append(who);
       const tot = el("div", "total");
       tot.append(el("div", "lbl", "Live"));
@@ -408,20 +408,16 @@
         tot.append(df);
       }
       row.append(tot);
+      const cw = r.weeks[r.weeks.length - 1];
       const sp = el("div", "splits");
-      r.weeks.forEach(w => {
-        const s = el("span");
-        s.append(document.createTextNode("Wk " + w.week + " "));
-        s.append(el("b", null, fmt(w.total)));
-        if (!w.fixed) {
-          const bits = [];
-          if (w.live || w.left) bits.push("proj " + fmt(w.proj));
-          if (w.live) bits.push(w.live + " playing");
-          if (w.left) bits.push(w.left + " to play");
-          if (bits.length) s.append(document.createTextNode(" · " + bits.join(", ")));
-        }
-        sp.append(s);
-      });
+      const wk = el("span");
+      wk.append(document.createTextNode("Week " + cw.week + " "), el("b", null, fmt(cw.total)));
+      sp.append(wk);
+      if (!cw.fixed) {
+        if (cw.live) sp.append(el("span", "livetag", cw.live + " playing"));
+        if (cw.left) sp.append(el("span", null, cw.left + " to play"));
+        if (!cw.live && !cw.left) sp.append(el("span", null, "Final"));
+      }
       row.append(sp);
       st.append(row);
     });
@@ -493,6 +489,7 @@
   /* ---------- Loop ---------- */
   async function refresh() {
     clearTimeout(state.timer);
+    checkVersion();
     let anyLive = false;
     try {
       await loadSchedule();
@@ -509,10 +506,22 @@
     if (!document.hidden) state.timer = setTimeout(refresh, anyLive ? 75000 : 300000);
   }
 
+  // If a newer version of the page has been published, load it (once per version).
+  async function checkVersion() {
+    try {
+      const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      const v = String((await r.json()).v || "");
+      if (!v || v === BUILD) return;
+      try { if (sessionStorage.getItem("gs-reloaded-" + v)) return; sessionStorage.setItem("gs-reloaded-" + v, "1"); } catch (e) {}
+      location.replace(location.pathname + "?v=" + encodeURIComponent(v));
+    } catch (e) {}
+  }
+
   $("league").textContent = CFG.league;
   document.title = CFG.league + ": Live Scoreboard";
   $("sub").textContent = "Two-week total · Weeks " + WEEKS.join(" + ") + " · " + CFG.scoringLabel;
-  $("note").textContent = "Scores and starting lineups are read from Yahoo every couple of minutes during games. If a Yahoo read is more than 10 minutes old, games in progress switch to a public stats feed scored with this league's rules (" + CFG.scoringLabel + ") until the next read. The page refreshes itself about every minute while games are on. Projected totals add each remaining player's projection (Rotowire, so they will not match Yahoo's projections exactly); during a game a player's projection is points so far plus the pre-game projection scaled by the time left.";
+  $("note").textContent = "Scores and lineups come from Yahoo, read every 2 minutes during games. Projections are Rotowire's, adjusted for time left once a game starts.";
   $("refresh").addEventListener("click", refresh);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   refresh();
