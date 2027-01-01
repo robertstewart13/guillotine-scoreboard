@@ -75,6 +75,7 @@
   .lbl { font-family: var(--display); font-weight: 600; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .total .proj { margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .total .proj b { font-family: var(--display); font-weight: 600; font-size: 22px; margin-left: 6px; color: var(--text); }
+  .total .diff b { color: var(--blade); }
   .wkbox { text-align: right; }
   .wkproj { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .splits { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; }
@@ -154,7 +155,7 @@
   const WEEKS = qp ? qp.split(",").map(Number).filter(Boolean) : CFG.weeks;
   const remap = qp ? Object.fromEntries(WEEKS.map((w, i) => [w, CFG.weeks[i]])) : null;
 
-  const state = { stats: {}, proj: {}, projAt: {}, done: {}, schedule: [], week: WEEKS[WEEKS.length - 1], updated: null, timer: null };
+  const state = { yahoo: null, stats: {}, proj: {}, projAt: {}, done: {}, schedule: [], week: WEEKS[WEEKS.length - 1], updated: null, timer: null };
 
   /* ---------- Scoring: Yahoo default rules, full PPR ---------- */
   const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -249,9 +250,22 @@
     } catch (e) { /* projections are optional */ }
   }
 
+  // Yahoo's own points and current starters, pushed from a signed-in Yahoo session. Optional.
+  async function loadYahoo() {
+    if (!CFG.yahooRepo || remap) return;
+    try {
+      let res = await fetch(`https://api.github.com/repos/${CFG.yahooRepo}/contents/yahoo.json?ref=data`, { headers: { Accept: "application/vnd.github.raw+json" } });
+      if (!res.ok) res = await fetch(`https://raw.githubusercontent.com/${CFG.yahooRepo}/data/yahoo.json?t=${Math.floor(Date.now() / 60000)}`, { cache: "no-store" });
+      if (res.ok) { const y = await res.json(); if (y && y.teams) state.yahoo = y; }
+    } catch (e) { /* keep the last Yahoo read */ }
+  }
+  const YAHOO_FRESH = 10 * 60000;
+
   /* ---------- Model ---------- */
   const lineupFor = (team, week) => {
     const cw = remap ? remap[week] : week;
+    const y = state.yahoo;
+    if (!remap && y && y.week === week && team.key && y.teams[team.key]) return { players: y.teams[team.key], yahoo: true, fresh: Date.now() - Date.parse(y.at) < YAHOO_FRESH };
     const o = team.byWeek && team.byWeek[cw];
     if (o && typeof o.total === "number" && !remap) return { fixed: o.total };
     return { players: (o && o.lineup) || team.lineup || [] };
@@ -267,9 +281,17 @@
     let total = 0, proj = 0, left = 0, live = 0;
     const players = l.players.map(p => {
       const g = gameFor(p.nfl, week);
-      const st = g ? g.status : "none";
-      let pts = st === "pre_game" || st === "none" ? null : points(stats[p.id], p.pos);
+      let st = g ? g.status : "none";
+      const feed = st === "pre_game" || st === "none" ? null : points(stats[p.id], p.pos);
+      let pts = feed;
       if (pts == null && (st === "in_game" || st === "complete")) pts = p.pos === "DEF" && !stats[p.id] ? null : 0;
+      if (l.yahoo && p.st) {
+        // Yahoo wins when the game is final or the read is fresh; otherwise the live feed fills in.
+        const yp = typeof p.pts === "number" ? p.pts : null;
+        if (p.st === "final" && yp != null) { st = "complete"; pts = yp; }
+        else if (l.fresh) { st = p.st === "live" ? "in_game" : p.st === "final" ? "complete" : "pre_game"; pts = st === "pre_game" ? null : (yp != null ? yp : 0); }
+        else if (feed == null && yp != null && st !== "pre_game") pts = yp;
+      }
       if (st === "pre_game") left++;
       if (st === "in_game") live++;
       if (pts != null) total += pts;
@@ -321,7 +343,6 @@
       else if (anyScore && i === rows.length - 1) meta.append(el("span", "tag", "On the block"));
       const extra = [];
       if (r.team.manager) extra.push(r.team.manager);
-      if (anyScore && i > 0) extra.push(fmt(r2(lead - r.total)) + " back");
       if (extra.length) meta.append(document.createTextNode((meta.childNodes.length ? " · " : "") + extra.join(" · ")));
       who.append(meta);
       row.append(who);
@@ -331,6 +352,11 @@
       const pr = el("div", "proj");
       pr.append(el("span", "lbl", "Projected"), el("b", null, fmt(r.proj)));
       tot.append(pr);
+      if (anyScore && i > 0) {
+        const df = el("div", "proj diff");
+        df.append(el("span", "lbl", "Behind 1st"), el("b", null, "\u2212" + fmt(r2(lead - r.total))));
+        tot.append(df);
+      }
       row.append(tot);
       const sp = el("div", "splits");
       r.weeks.forEach(w => {
@@ -399,7 +425,14 @@
 
     $("dot").className = "dot" + (anyLive ? " live" : "");
     const t = state.updated ? state.updated.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-    $("status").textContent = (anyLive ? "Games in progress · " : "") + "Updated " + t;
+    let src = "Updated " + t;
+    const y = state.yahoo;
+    if (y && !remap && WEEKS.includes(y.week)) {
+      const age = Date.now() - Date.parse(y.at);
+      const yt = new Date(y.at).toLocaleString([], age > 12 * 3600000 ? { weekday: "short", hour: "numeric", minute: "2-digit" } : { hour: "numeric", minute: "2-digit" });
+      src = age < YAHOO_FRESH || !anyLive ? "Yahoo scores as of " + yt : "Live feed · last Yahoo read " + yt;
+    }
+    $("status").textContent = (anyLive ? "Games in progress · " : "") + src;
     return anyLive;
   }
 
@@ -409,7 +442,7 @@
     let anyLive = false;
     try {
       await loadSchedule();
-      await Promise.all(WEEKS.map(loadClock));
+      await Promise.all([...WEEKS.map(loadClock), loadYahoo()]);
       await Promise.all(WEEKS.flatMap(w => [loadWeek(w), loadProj(w)]));
       state.updated = new Date();
       $("error").hidden = true;
@@ -425,7 +458,7 @@
   $("league").textContent = CFG.league;
   document.title = CFG.league + ": Live Scoreboard";
   $("sub").textContent = "Two-week total · Weeks " + WEEKS.join(" + ") + " · " + CFG.scoringLabel;
-  $("note").textContent = "Scores come from a public stats feed and can trail the live game by a few minutes. Points use this league's Yahoo scoring rules (" + CFG.scoringLabel + "); stat corrections can shift a final by a fraction. The page refreshes itself every minute while games are on. Projected totals add each remaining player's projection (Rotowire, so they will not match Yahoo's projections exactly); during a game a player's projection is points so far plus the pre-game projection scaled by the time left.";
+  $("note").textContent = "Scores and starting lineups are read from Yahoo every couple of minutes during games. If a Yahoo read is more than 10 minutes old, games in progress switch to a public stats feed scored with this league's rules (" + CFG.scoringLabel + ") until the next read. The page refreshes itself every minute while games are on. Projected totals add each remaining player's projection (Rotowire, so they will not match Yahoo's projections exactly); during a game a player's projection is points so far plus the pre-game projection scaled by the time left.";
   $("refresh").addEventListener("click", refresh);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   refresh();

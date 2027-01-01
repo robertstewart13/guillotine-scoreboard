@@ -10,8 +10,10 @@ window.SCOREBOARD = {
   scoringLabel: "Full PPR",
   pointsPerCatch: 1,
   pickSixThrown: -2,
+  yahooRepo: "robertstewart13/guillotine-scoreboard",
   teams: [
     {
+      key: "M",
       name: "Slaughter Me Boys",
       manager: "Matt",
       lineup: [
@@ -28,8 +30,9 @@ window.SCOREBOARD = {
       ]
     },
     {
+      key: "S",
       name: "Not a Sneaky Snek",
-      manager: "",
+      manager: "Brandon",
       byWeek: {
         16: { lineup: [
           { slot: "QB",    id: "3294",  name: "Dak Prescott",        pos: "QB",  nfl: "DAL" },
@@ -58,8 +61,9 @@ window.SCOREBOARD = {
       ]
     },
     {
+      key: "W",
       name: "We\u2019ll See What Happens",
-      manager: "",
+      manager: "Greg",
       byWeek: {
         16: { lineup: [
           { slot: "QB",    id: "6770",  name: "Joe Burrow",          pos: "QB",  nfl: "CIN" },
