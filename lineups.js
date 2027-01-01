@@ -6,6 +6,7 @@
 // Team logos are shown from where Yahoo hosts them (not copied here).
 window.SCOREBOARD = {
   league: "Don't Be Last Guillotine!",
+  leagueLogo: "https://yahoofantasysports-res.cloudinary.com/image/upload/t_s192sq/fantasy-logos/0b22b386764c5544190a0494b350aef9fd68103c4b7d61c900504f3740c7059e.jpg",
   season: 2026,
   weeks: [16, 17],
   scoringLabel: "Full PPR",
